@@ -20,7 +20,13 @@ from sklearn.compose import ColumnTransformer
 
 
 def simple_pipeline(data):
-    ...
+
+    pipeline = Pipeline([
+        ('log-scale', FunctionTransformer(func=np.log)),
+        ('lin-reg', LinearRegression()) 
+    ])
+
+    return pipeline.fit(data[['c2']], data['y']), pipeline.predict(data[['c2']])
 
 
 # ---------------------------------------------------------------------
@@ -29,7 +35,21 @@ def simple_pipeline(data):
 
 
 def multi_type_pipeline(data):
-    ...
+
+    preprocessor = ColumnTransformer(
+            transformers = [
+                ('log', FunctionTransformer(func=np.log), ['c2']),
+                ('one-hot', OneHotEncoder(), ['group']),
+            ],
+            remainder = 'passthrough'
+        )
+
+    pipeline = Pipeline([
+        ('pre-process', preprocessor),
+        ('lin-reg', LinearRegression()) 
+    ])
+
+    return pipeline.fit(data[['c1', 'c2', 'group']], data['y']), pipeline.predict(data[['c1', 'c2', 'group']])
 
 
 # ---------------------------------------------------------------------
