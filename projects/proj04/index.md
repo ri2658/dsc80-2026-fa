@@ -1,117 +1,178 @@
----
-layout: default
-title: Do Southeast Power Outages Last Longer?
----
+# Power Outage Analaysis
 
-By Ryo Ide
+**#TODO:** The spec asks for a creative title related to the question your project answers.
+
+**Name(s)**: Ryo Ide
 
 ## Introduction
 
-This project analyzes **1,534 major power outages** in the United States from January 2000 to July 2016 ([Mukherjee et al., 2018](https://www.sciencedirect.com/science/article/pii/S2352340918307182)). Each row is one outage, recorded with where and when it happened, what caused it, how long it lasted, and the economic and population characteristics of the affected state.
+As per the description on the course website, "this dataset has major power outage data in the continental U.S. from January 2000 to July 2016." I chose this dataset because I wanted to systematically discover the optimal resource allocation based on past trends, how many anomalies there are in a specific area, etc. Moreover, as a data science and physics student, Energy is an industry that I've had my eyes on for a while, and I wanted to get exposure through this project.
 
-The question driving this analysis:
+As you can see, there is a total of 1535 rows in the original dataset. For our purposes, we'll keep the columns `MONTH`, `POSTAL.CODE`, `NERc.REGION`, `CLIMATE.REGION`, `CLIMATE.CATEGORY`, `CAUSE.CATEGORY`, `OUTAGE.START`, `OUTAGE.RESTORATION`, `OUTRAGE.DURATION (mins)`, `DEMAND.LOSS.MW (Megawatt)`, `POPPCT_URBAN (%)`.
 
-> **Do severe-weather outages last longer in the Southeast than in the rest of the country?**
-
-The Southeast climate region (Alabama, Florida, Georgia, North Carolina, South Carolina, and Virginia) takes the brunt of many Atlantic hurricanes, and storms that damage power lines across a wide area should take longer to repair. If outages there really do last longer, that would be a reason to stage more repair crews and equipment in the region ahead of storm season.
-
-The columns used in this analysis:
-
-| Column | Description |
-|---|---|
-| `CAUSE.CATEGORY` | Broad cause of the outage (severe weather, intentional attack, etc.) |
-| `CLIMATE.REGION` | One of nine U.S. climate regions defined by the National Centers for Environmental Information |
-| `POSTAL.CODE` | State where the outage occurred |
-| `OUTAGE.START.DATE`, `OUTAGE.START.TIME` | When the outage began |
-| `OUTAGE.RESTORATION.DATE`, `OUTAGE.RESTORATION.TIME` | When power was fully restored |
-| `OUTAGE.DURATION` | Length of the outage, in minutes |
-
----
+**#TODO:** The spec requires (1) one clearly stated question that the project centers on, (2) why readers should care about it, and (3) a description of each column listed above. Also, "1535 rows" counts the units row (there are 1,534 outages), and "As you can see" refers to notebook output that is not on the website.
 
 ## Data Cleaning and Exploratory Data Analysis
 
-### Cleaning
+### Data Cleaning
 
-The raw file needed four fixes before analysis:
+Here, we clean the dataset by giving column names their respective units(if they have one). We drop the first column (which just has units. This is appended to the actual column names), and convert numericals into floats/ints, because the default dataset stores them as strings. Then, we convert dates and time into Pandas `datetime`. Finally, we extract only the columns that we want.
 
-1. **Dropped the `variables` column.** It holds no data, only the label "Units" for the units row described next.
-2. **Moved units into column names.** The first row of the file lists each column's units rather than an outage. We appended the units to the column names (for example, `OUTAGE.DURATION` became `OUTAGE.DURATION (mins)`) and then dropped that row.
-3. **Converted numbers from text.** Because the units row mixed text into the data, most columns were read in as text, even the numeric ones. We converted each column that parses as numbers back to a numeric type and left text columns, such as state names and causes, as they were.
-4. **Combined dates and times.** Start dates and start times were stored in separate columns, so we merged them into one `OUTAGE.START` timestamp, and did the same for `OUTAGE.RESTORATION`.
+Now, we're left with 1534 rows with 11 columns.
 
-The cleaned data has 1,534 rows and 56 columns. Here are the first five rows, showing the columns relevant to this analysis:
+| MONTH | POSTAL.CODE | NERC.REGION | CLIMATE.REGION | CLIMATE.CATEGORY | CAUSE.CATEGORY | OUTAGE.START | OUTAGE.RESTORATION | OUTAGE.DURATION (mins) | DEMAND.LOSS.MW (Megawatt) | POPPCT_URBAN (%) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 7 | MN | MRO | East North Central | normal | severe weather | 2011-07-01 17:00:00 | 2011-07-03 20:00:00 | 3060 | nan | 73.27 |
+| 5 | MN | MRO | East North Central | normal | intentional attack | 2014-05-11 18:38:00 | 2014-05-11 18:39:00 | 1 | nan | 73.27 |
+| 10 | MN | MRO | East North Central | cold | severe weather | 2010-10-26 20:00:00 | 2010-10-28 22:00:00 | 3000 | nan | 73.27 |
+| 6 | MN | MRO | East North Central | normal | severe weather | 2012-06-19 04:30:00 | 2012-06-20 23:00:00 | 2550 | nan | 73.27 |
+| 7 | MN | MRO | East North Central | warm | severe weather | 2015-07-18 02:00:00 | 2015-07-19 07:00:00 | 1740 | 250 | 73.27 |
 
-| YEAR | POSTAL.CODE | CLIMATE.REGION | CAUSE.CATEGORY | OUTAGE.START | OUTAGE.RESTORATION | OUTAGE.DURATION (mins) |
-|---|---|---|---|---|---|---|
-| 2011 | MN | East North Central | severe weather | 2011-07-01 17:00:00 | 2011-07-03 20:00:00 | 3060 |
-| 2014 | MN | East North Central | intentional attack | 2014-05-11 18:38:00 | 2014-05-11 18:39:00 | 1 |
-| 2010 | MN | East North Central | severe weather | 2010-10-26 20:00:00 | 2010-10-28 22:00:00 | 3000 |
-| 2012 | MN | East North Central | severe weather | 2012-06-19 04:30:00 | 2012-06-20 23:00:00 | 2550 |
-| 2015 | MN | East North Central | severe weather | 2015-07-18 02:00:00 | 2015-07-19 07:00:00 | 1740 |
+**#TODO:** The spec asks you to explain the cleaning steps relative to the data generating process and how they affected your analyses (for example, 58 outages have no restoration time, and therefore no duration).
 
-### Outage durations are heavily skewed
+### Univariate Analysis
 
-Of the 1,476 outages with a recorded duration, the median lasted about **12 hours**, but the mean is about **44 hours**. A small number of outages lasted for weeks, and the longest lasted about 75 days. 82 outages (5.6%) lasted more than a week.
+Below is the univariate analysis for the variable `OUTAGE.DURATION (mins)`. According to the [data dictionary](https://www.sciencedirect.com/science/article/pii/S2352340918307182#t0005), this is the "Duration of outage events (in minutes)".
 
-<iframe src="assets/duration-hist.html" width="100%" height="450" frameborder="0"></iframe>
+<iframe src="assets/duration-histogram.html" width="800" height="600" frameborder="0"></iframe>
 
-With a tail this long, a handful of extreme events can pull an average around, so the results below report medians alongside means.
+With the mean so skewed (mean > median), it looks like we have some outliers (namely the 108,653.00 minute outage. Those poor people!).
 
-### Severe weather causes the most outages, and some of the longest
+Below is the univariate analysis for the variable `POPPCT_URBAN (%)`. According to the [data dictionary](https://www.sciencedirect.com/science/article/pii/S2352340918307182#t0005), this is the "Percentage of the total population of the U.S. state represented by the urban population (in %)"
 
-| Cause | Outages | Median duration (hours) |
-|---|---|---|
-| Severe weather | 763 | 41.0 |
-| Intentional attack | 418 | 0.9 |
-| System operability disruption | 127 | 3.6 |
-| Public appeal | 69 | 7.6 |
-| Equipment failure | 60 | 3.7 |
-| Fuel supply emergency | 51 | 66.0 |
-| Islanding | 46 | 1.3 |
+<iframe src="assets/urban-histogram.html" width="800" height="600" frameborder="0"></iframe>
 
-Severe weather accounts for about half of all outages (763 of 1,534), and its median outage lasts about 41 hours, compared with under an hour for intentional attacks. Only fuel supply emergencies run longer at the median, and they are rare. Hurricanes fall under severe weather, so the rest of this analysis looks only at severe-weather outages.
+There is no well-defined mode, but it appears as though in urban centers (above the mean at around ~81% of the state population living in it), there are more outages.
 
-### How long severe-weather outages last in each region
+### Bivariate Analysis
 
-<iframe src="assets/region-box.html" width="100%" height="450" frameborder="0"></iframe>
+Below is the bivariate analysis for the variables `CAUSE.CATEGORY` and `OUTAGE.DURATION (mins)`. According to the [data dictionary](https://www.sciencedirect.com/science/article/pii/S2352340918307182#t0005), the former is the "Categories of all the events causing the major power outages"
 
-*Regions are sorted by median duration. The y-axis is cut at 250 hours, which leaves 22 very long outages off the chart.*
+<iframe src="assets/cause-duration-box.html" width="800" height="600" frameborder="0"></iframe>
 
-| Climate region | Outages | Mean (hours) | Median (hours) |
+Here, we have a variety of causes and their respective box plots. What stands out is that "severe weather" and "fuel supply emergency" seem to have the highest median outage duration. "Intentional attack" and "islanding" seem to result in lower median outage durations. This gives us a hint on what features to use in our later classification model.
+
+Below is the bivariate analysis for the variables `CLIMATE.CATEGORY` and `OUTAGE.DURATION (mins)`. According to the [data dictionary](https://www.sciencedirect.com/science/article/pii/S2352340918307182#t0005), the former is the "climate episodes corresponding to the years. The categories—“Warm”, “Cold” or “Normal” episodes of the climate are based on a threshold of ± 0.5 °C for the Oceanic Niño Index (ONI)."
+
+<iframe src="assets/climate-duration-box.html" width="800" height="600" frameborder="0"></iframe>
+
+Here, we see that all climate categories have roughly the same median ouage duration. We expect that a model trained on only climate category may not be a good classifier for outage severity.
+
+### Interesting Aggregates
+
+For some aggregate analysis, we pivot on `CAUSE.CATEGORY` for every `CLIMATE.CATEGORY`, taking the mean `OUTAGE.DURATION (mins)`.
+
+| CAUSE.CATEGORY | cold | normal | warm |
 |---|---|---|---|
-| West North Central | 4 | 40.7 | 1.4 |
-| West | 67 | 48.8 | 16.0 |
-| **Southeast** | **116** | **44.4** | **22.6** |
-| Central | 133 | 54.2 | 28.0 |
-| South | 106 | 73.2 | 33.8 |
-| Southwest | 10 | 192.9 | 40.4 |
-| Northeast | 175 | 73.8 | 53.2 |
-| Northwest | 25 | 80.6 | 58.4 |
-| East North Central | 104 | 73.9 | 66.8 |
+| equipment failure | 308.24 | 3201.43 | 505 |
+| fuel supply emergency | 17433 | 7658.82 | 22799.67 |
+| intentional attack | 497.28 | 426.82 | 312.56 |
+| islanding | 259.27 | 142.18 | 209.83 |
+| public appeal | 2125.91 | 1376.53 | 596.23 |
+| severe weather | 3279.95 | 4059.33 | 4416.69 |
+| system operability disruption | 601.86 | 941.02 | 478.20 |
 
-On this plot, the Southeast does not look like a slow region. Its median severe-weather outage (about 23 hours) is shorter than every other region's except the West and West North Central, which has only four outages. The hypothesis test below checks the original expectation formally.
+A few things stand out; during warm climates, the mean outage duration due to fuel supply emergencies seem to be larger. In cold climates, public appeal seems to cause the longest mean outage duration (perhaps due to climate conservationism?). Severe weather and fuel supply emergencies stand out as the causes for the longest outage durations.
 
----
+Finally, we examine which state had the highest mean `OUTAGE.DURATION (mins)`.
+
+<iframe src="assets/state-duration-map.html" width="800" height="600" frameborder="0"></iframe>
+
+We see that mean outage duration is higher in certain regions. This again gives us a hint to use geographical information to classify an outage as severe or not.
+
+## Assessment of Missingness
+
+In this section, we'll assess the missingness mechanisms of various variables. This will allow us to effectively filter out which variables we want to leave out in our analysis so that we have more data to work with. Let's begin by looking at how much data is missing from each column; we'll select the top 5 columns with the most missing data.
+
+| Column | Proportion missing |
+|---|---|
+| DEMAND.LOSS.MW (Megawatt) | 0.460 |
+| OUTAGE.RESTORATION | 0.038 |
+| OUTAGE.DURATION (mins) | 0.038 |
+| OUTAGE.START | 0.006 |
+| CLIMATE.CATEGORY | 0.006 |
+
+### NMAR Analysis
+
+We see that `DEMAND.LOSS.MW (Megawatt)` is missing 46% of its values. This can be interpreted as likely being Not Missing at Random (NMAR), since utility companies may not measure nor report demand loss when it was small. This means that the chance of the value being missing is inherently tied to the value itself. With that being said, it's entirely possible that the missigness may also depend on something like `CAUSE.CATEGORY`. In other words, some causes may cause such a low demand loss that utilities companies may consider it not worth the time to record it. As such, we would need the data for the policy that triggered each report.
+
+### Missingness Dependency
+
+Now, let's examine columns that are likely to be Missing at Random (MAR). We shift our focus to the column `OUTAGE.DURATION (mins)`. Intuitively, it's likely that outages in different regions may have different criteria for being recorded (due to different utility companies' policies). To this end, we'll run a permutation test conditioned on `NERC.REGION`. 
+
+- **Null Hypothesis:** The missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `NERC.REGION` column. 
+- **Alternative Hypothesis:** The missingness of the `OUTAGE.DURATION (mins)` column does depend on the `NERC.REGION` column.
+- **Test Statistic:** The Total Variation Distance (TVD) bewteen the distribution of `NERC.REGION` when `OUTAGE.DURATION (mins)` is missing and its when it's not missing.
+- **Significance Level:** 0.05
+
+With a p-value of effectively 0.0, we reject the null hypothesis that the missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `NERC.REGION` column.
+
+**#TODO:** Report the observed TVD (0.315 in your notebook output). The spec also requires a plotly plot about missingness, which is not in the notebook yet; for example, the distribution of `NERC.REGION` when `OUTAGE.DURATION (mins)` is missing vs. not missing.
+
+Finally, to confirm that we didn't just get lucky, we'll do a similar permutation with another column, this time not (intuitively) linked to the missingness of `OUTAGE.DURATION (mins)`, like the column `MONTH`. What's neat is that because both `MONTH` and `NERC.REGION` are categortical variables, we can stick with TVD as our test statistic!
+
+- **Null Hypothesis:** The missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `MONTH` column. 
+- **Alternative Hypothesis:** The missingness of the `OUTAGE.DURATION (mins)` column does depend on th
+e `MONTH` column.
+- **Test Statistic:** The Total Variation Distance (TVD) bewteen the distribution of `MONTH` when `OUTAGE.DURATION (mins)` is missing and its when it's not missing.
+- **Significance Level:** 0.05
+
+With a p-value of just 0.1215, we fail to reject the null hypothesis that the missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `MONTH` column.
+
+**#TODO:** Report the observed TVD (0.223 in your notebook output).
+
+With the knowledge that `OUTAGE.DURATION (mins)` isn't missing much columns, and the fact that we know in some way linked to other columns, we can move on to further analysis of this column!
 
 ## Hypothesis Testing
 
-The test uses the 744 severe-weather outages with a recorded duration: 116 in the Southeast and 628 everywhere else.
+Here, we examine whether severe-weather outages last longer in less urban regions than in more urban regions. Namely, less urban regions are likely to have less infrastructure, and are therefore more likely to be impacted by longer outages. Moreover, answering this question will further inform which regions to allocate the most repair resources to.
 
-- **Null hypothesis:** Severe-weather outages in the Southeast have the same distribution of duration as severe-weather outages in the rest of the US.
-- **Alternative hypothesis:** On average, severe-weather outages in the Southeast last longer than severe-weather outages in the rest of the US.
-- **Test statistic:** Mean outage duration in the Southeast minus mean outage duration in the rest of the US (in minutes).
-- **Significance level:** 0.05
+- **Null Hypothesis:** Less urban states have the same porportion of severe-weather outages longer than 24 hours than those of urban states.
+- **Alternative Hypothesis:** Less urban states have a larger porportion of severe-weather outages longer than 24 hours than those of urban states.
+- **Test Statistic:** The proportion of outages longer than 24 hours in less urban states minus proportion of outages longer than 24 hours in urban states.  
+- **Significance Level:** 0.05
 
-We used a **permutation test**. If the null hypothesis is true, whether an outage is labeled "Southeast" has nothing to do with how long it lasted. So we shuffled the labels 10,000 times and recomputed the difference in means each time, which shows the range of differences that chance alone produces.
+We consider the outages over 24 hours, as that's what we'll consider to be "severe outages" in later sections. Moreover, we chose a percentage cutoff of 80% for "less urban", because in our EDA, we observed that many of the outages occured in states where the much of the state population (a mean of ~81%) was living in urban centers. We consider the *signed* difference of proportions, because we want to establish whether either category has *more* severe outages or not. Finally, we want a permutation test because we are comparing two samples, "urban" and "less urban".
 
-<iframe src="assets/perm-test.html" width="100%" height="450" frameborder="0"></iframe>
+With $p\approx0.4893$, we fail to reject the null hypothesis. A possible interpretation is that there is no evidence of a difference in the proportion of >24 hour outages based on how urban a region is.
 
-**Result:** The observed difference is **−1,447 minutes**. Southeast severe-weather outages averaged about 44 hours, versus about 69 hours elsewhere, roughly a full day shorter. The p-value is **0.9992**, so we **fail to reject the null hypothesis**. The data give no support to the idea that Southeast outages last longer.
+## Framing a Prediction Problem
 
-**Why the p-value is so close to 1:** The observed difference falls at the far *opposite* end of the distribution. Only 8 of the 10,000 shuffles produced a difference that low. The data don't just fail to show longer Southeast outages; Southeast outages were noticeably *shorter*, and the medians tell the same story (about 23 hours versus 45 hours). Because the test's direction was chosen in advance, we don't count this as a significant result in the other direction. It's an observation that a future, separately planned test could check.
+The binary classification problem we will be tackling is the following.
 
-### Caveats
+>> Classify whether a major power outage is severe (whether it will last more than 24 hours or not) based on region.
 
-- **"Southeast" is not the same as "hurricane-prone."** Texas and Louisiana are in the South climate region, and New York and New Jersey, which were hit by Hurricane Sandy, are in the Northeast. Many hurricane outages therefore land in the "rest of the US" group. This test compares one climate region with everything else; it does not isolate the effect of hurricane exposure.
-- **Hawaii has no climate region.** Its 4 severe-weather outages are counted in the "rest of the US" group.
-- **Some events appear twice.** Six severe-weather outages appear in the data twice, with the same state, start time, and duration; one example is a Texas outage during Hurricane Ike in 2008. The permutation test assumes each row is an independent outage. Removing the duplicates gives the same conclusion (p ≈ 0.9994).
+This definition of "severe" is apt for this task because a power outage usually goes from a minor inconvenience to a major problem once the power has been out for an entire day. Moreover, at this point, the community will likely hurl their complaints at power companies, and they will likely need to decide whether or not to send in repair crews. 
+
+Namely, we'll consider the features `NERC.REGION`, `CLIMATE.REGION` (used in baseline model), `CAUSE.CATEGORY`, `POPPCT_URBAN` (used in flagship model alongside the first two features). All features are known at the time of the outage (we assume `CAUSE.CATEGORY` is known when the outage starts, as causes like "public appeal" can be anticipated.) Because this is a classification task, we'll use the F1 score as our primary metric. We choose F1 over accuracy because false positives and false negatives carry a lot of weight here; when we falsely predict that an outage is severe, we need to spend extra money and time allocating resources to that region. On the contrary, when we falsely predict that an outage is not severe, we run the risk of worsening the outage by not responding to it. This is the kind of sensitivity that F1 captures.
+
+**#TODO:** The final model also uses `MONTH`. Add it to this feature list and to the "known at the time of the outage" justification.
+
+## Baseline Model
+
+As for my baseline model, we will use a simple logistic regression model based on two features; `NERC.REGION` and `CLIMATE.REGION`, both of which we'll one-hot-encode accordingly. Both of these features are used due to our EDA showing how geographic information may be an indicator of longer outage durations. Again, we'll use F1 score to evaluate our model. Our response variable is whether or not the outage duration is longer than a day, or if it's longer than $24\times60$ minutes.
+
+Recall that we want a true/false for whether the outage duration is longer than a day, meaning whether it's longer than $24\times60$ minutes.
+
+An F1 score of ~0.25 is not very good, to say the least.
+
+**#TODO:** The spec asks you to state how many features are quantitative, ordinal, and nominal (here: 2 nominal, 0 quantitative, 0 ordinal) and to explain *why* the model is not good.
+
+## Final Model
+
+My final model will use all parameters from the baseline model, and will also include `CAUSE.CATEGORY`, `POPPCT_URBAN`, and `MONTH`. In our EDA, we stablished `CAUSE.CATEGORY` as being a possible indicator for longer durations. Moreover, we found that in this dataset, states with high urban populations (>~80% of the state population) have large numbers of outages. Finally, the `MONTH` can be a proxy for the season, which can represent the "storminess" or the suscpetibility to natural disasters. One-hot encoding will be done accordingly on on the first categorical feature. The second feature will be rescaled with a binarizer, with a threshold of 80% (which we consider to relatively urban). The third feature will be transformed with a custom function that encodes season, turning it from months to the four seasons. These seasons will then be one-hot encoded. Moreover, I will not use logistic regression, and will use random forest as the flagship model. A key hyperparameter of random forest is max depth `max_depth` and `min_samples_split`. Because this is a highly influential hyperparameter, I will use 5-fold `GridSearchCV` to tune the 42 combinations of hyperparameters. Finally, to obtain a fair comparison between the baseline and final model, I will use the same training and test set, with the test set being mutually exclusive from the training set to ensure no leakages. F1 for quantitative evaluation.
+
+A jump of F1 score from ~0.25 to ~0.74 is quite good!
+
+**#TODO:** Report the best hyperparameters from your notebook output (`max_depth` = 6, `min_samples_split` = 16).
+
+## Fairness Analysis
+
+As we learned in COGS 9, in data visualization and collection literature, rural communities tend to be underrepresented [(Peck et al., 2019)](https://drive.google.com/file/d/1kO1D5ngAOMAWR99HjyKduOC0guU6TxSA/view). In the United States, rural communities are largely situated in the midwest. As such, if a bias were to exist in our model, it may be that the model consistently performs worse for midwest data points than the rest of the US. As such, we will perform a permutation test, permutated on the state and binarized based on if they are in the midwest or not. We will not use `NERC.REGION` as preliminary testing found that there were too few samples of the midwest region (`MRO`) for the permutation test. Instead, we'll select pre-defined postal codes thay lie in the midwest region. The null and alternative hypothesis are as follows. Formally, Group X will be "Midwest" states, which we define as states with a postal code of `'IL', 'IN', 'IA', 'KS', 'MI', 'MN', 'MO', 'NE', 'ND', 'OH', 'SD', 'WI'`. Group Y will be "non-Midwest" states, which will be states with a postal code not in the aforementioned list.
+
+- **Null Hypothesis:** Our model is fair. Its F1 score for the midwest and the rest of the US are roughly the same, and any difference is due to random chance.
+- **Alternative Hypothesis.** Our model is unfair. Its F1 score for the midwest is lower than that of the rest of the US.
+- **Test Statistic:** The difference in F1 Scores between non-Midwest and Midwest states
+- **Significance Level:** 0.05
+
+We fail to reject our null hypothesis ($p$ = 0.1568 > $\alpha$ = 0.05), so we've found no significant evidence that the model is unfair according to the alternative hypothesis. However, this does not decisively prove that our model is fair. As mentioned above, there were too few samples with a `NERC.REGION` of `MRO` (i.e., midwest region), and even with the alternate approach of hand-picking midwest states, there were only 55 states.
