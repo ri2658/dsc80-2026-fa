@@ -135,7 +135,8 @@ def tree_reg_perf(galton):
         {
             'train_err' : train_errs,
             'test_err' : test_errs
-        }
+        },
+        index = range(1, 20+1)
     )
 
 def knn_reg_perf(galton):
@@ -161,5 +162,6 @@ def knn_reg_perf(galton):
         {
             'train_err' : train_errs,
             'test_err' : test_errs
-        }
+        },
+        index = range(1, 20+1)
     )
