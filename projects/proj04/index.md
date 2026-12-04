@@ -1,6 +1,4 @@
-# Power Outage Analaysis
-
-**#TODO:** The spec asks for a creative title related to the question your project answers.
+# "Mom, when will our power be up?" - A study on long power outages
 
 **Name(s)**: Ryo Ide
 
@@ -10,7 +8,13 @@ As per the description on the course website, "this dataset has major power outa
 
 As you can see, there is a total of 1535 rows in the original dataset. For our purposes, we'll keep the columns `MONTH`, `POSTAL.CODE`, `NERc.REGION`, `CLIMATE.REGION`, `CLIMATE.CATEGORY`, `CAUSE.CATEGORY`, `OUTAGE.START`, `OUTAGE.RESTORATION`, `OUTRAGE.DURATION (mins)`, `DEMAND.LOSS.MW (Megawatt)`, `POPPCT_URBAN (%)`.
 
-**#TODO:** The spec requires (1) one clearly stated question that the project centers on, (2) why readers should care about it, and (3) a description of each column listed above. Also, "1535 rows" counts the units row (there are 1,534 outages), and "As you can see" refers to notebook output that is not on the website.
+More specifically, we'll focus on the question, 
+
+>> What causes severe power outages?
+
+Answering this will question will be beneficial to two key stakeholders. One of which are utilities companies, which this project will help assess the causes of power outages, but will also help them to allocate resources efficiently. The other of which are ordinary citizens. Based on the cause of power outages (e.g., geoegraphic location), citizens may seek to change their living plans.
+
+As you can see, there is a total of 1,535 rows (1,534 outages) in the original dataset. For our purposes, we'll keep the columns `MONTH`, `POSTAL.CODE`, `NERC.REGION`, `CLIMATE.REGION`, `CLIMATE.CATEGORY`, `CAUSE.CATEGORY`, `OUTAGE.START`, `OUTAGE.RESTORATION`, `OUTAGE.DURATION (mins)`, `DEMAND.LOSS.MW (Megawatt)`, `POPPCT_URBAN (%)`.
 
 ## Data Cleaning and Exploratory Data Analysis
 
