@@ -32,7 +32,7 @@ Now, we're left with 1534 rows with 11 columns.
 | 6 | MN | MRO | East North Central | normal | severe weather | 2012-06-19 04:30:00 | 2012-06-20 23:00:00 | 2550 | nan | 73.27 |
 | 7 | MN | MRO | East North Central | warm | severe weather | 2015-07-18 02:00:00 | 2015-07-19 07:00:00 | 1740 | 250 | 73.27 |
 
-**#TODO:** The spec asks you to explain the cleaning steps relative to the data generating process and how they affected your analyses (for example, 58 outages have no restoration time, and therefore no duration).
+For now, we keep the missing values, as we'll need them for our missingness analysis ("Assessment of Missigness"). If I were to have deleted the missing values, then we wouldn't even be able to do a missigness analysis on our column of choice! We only drop the missing values only when needed, after we've conducted our missigness analysis. 
 
 ### Univariate Analysis
 
@@ -90,28 +90,32 @@ In this section, we'll assess the missingness mechanisms of various variables. T
 
 | Column | Proportion missing |
 |---|---|
-| DEMAND.LOSS.MW (Megawatt) | 0.460 |
-| OUTAGE.RESTORATION | 0.038 |
-| OUTAGE.DURATION (mins) | 0.038 |
-| OUTAGE.START | 0.006 |
-| CLIMATE.CATEGORY | 0.006 |
+| DEMAND.LOSS.MW (Megawatt) | 0.459583 |
+| OUTAGE.RESTORATION | 0.037810 |
+| OUTAGE.DURATION (mins) |  0.037810 |
+| OUTAGE.START | 0.005867 |
+| CLIMATE.CATEGORY | 0.005867 |
 
 ### NMAR Analysis
 
-We see that `DEMAND.LOSS.MW (Megawatt)` is missing 46% of its values. This can be interpreted as likely being Not Missing at Random (NMAR), since utility companies may not measure nor report demand loss when it was small. This means that the chance of the value being missing is inherently tied to the value itself. With that being said, it's entirely possible that the missigness may also depend on something like `CAUSE.CATEGORY`. In other words, some causes may cause such a low demand loss that utilities companies may consider it not worth the time to record it. As such, we would need the data for the policy that triggered each report.
+We see that `DEMAND.LOSS.MW (Megawatt)` is missing ~46% of its values. This can be interpreted as likely being Not Missing at Random (NMAR), since utility companies may not measure nor report demand loss when it was small. This means that the chance of the value being missing is inherently tied to the value itself. With that being said, it's entirely possible that the missigness may also depend on something like `CAUSE.CATEGORY`. In other words, some causes may cause such a low demand loss that utilities companies may consider it not worth the time to record it. As such, we would need the data for the policy that triggered each report.
 
 ### Missingness Dependency
 
 Now, let's examine columns that are likely to be Missing at Random (MAR). We shift our focus to the column `OUTAGE.DURATION (mins)`. Intuitively, it's likely that outages in different regions may have different criteria for being recorded (due to different utility companies' policies). To this end, we'll run a permutation test conditioned on `NERC.REGION`. 
+
+First, let's plot the distribution `NERC.REGION` when `OUTAGE.DURATION (mins) is missing, and when it's not missing.
+
+<iframe src="assets/missingness-nerc.html" width="800" height="600" frameborder="0"></iframe>
 
 - **Null Hypothesis:** The missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `NERC.REGION` column. 
 - **Alternative Hypothesis:** The missingness of the `OUTAGE.DURATION (mins)` column does depend on the `NERC.REGION` column.
 - **Test Statistic:** The Total Variation Distance (TVD) bewteen the distribution of `NERC.REGION` when `OUTAGE.DURATION (mins)` is missing and its when it's not missing.
 - **Significance Level:** 0.05
 
-With a p-value of effectively 0.0, we reject the null hypothesis that the missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `NERC.REGION` column.
+The `NERC.REGION`s `WECC`, `RFC`, `SERC` definitely make it suspcious that the missigness of outage duration is MAR on `NERC.REGION`. Let's confirm our suspicious by performing a permutation test;
 
-**#TODO:** Report the observed TVD (0.315 in your notebook output). The spec also requires a plotly plot about missingness, which is not in the notebook yet; for example, the distribution of `NERC.REGION` when `OUTAGE.DURATION (mins)` is missing vs. not missing.
+With a $p \approx 0.0$ and a $\text{TVD} \approx 0.32$, we reject the null hypothesis that the missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `NERC.REGION` column.
 
 Finally, to confirm that we didn't just get lucky, we'll do a similar permutation with another column, this time not (intuitively) linked to the missingness of `OUTAGE.DURATION (mins)`, like the column `MONTH`. What's neat is that because both `MONTH` and `NERC.REGION` are categortical variables, we can stick with TVD as our test statistic!
 
@@ -121,9 +125,7 @@ e `MONTH` column.
 - **Test Statistic:** The Total Variation Distance (TVD) bewteen the distribution of `MONTH` when `OUTAGE.DURATION (mins)` is missing and its when it's not missing.
 - **Significance Level:** 0.05
 
-With a p-value of just 0.1215, we fail to reject the null hypothesis that the missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `MONTH` column.
-
-**#TODO:** Report the observed TVD (0.223 in your notebook output).
+With a $p \approx 0.1215$, and a $\text{TVD} \approx 0.22$, we fail to reject the null hypothesis that the missingness of the `OUTAGE.DURATION (mins)` column does not depend on the `MONTH` column.
 
 With the knowledge that `OUTAGE.DURATION (mins)` isn't missing much columns, and the fact that we know in some way linked to other columns, we can move on to further analysis of this column!
 
@@ -148,28 +150,22 @@ The binary classification problem we will be tackling is the following.
 
 This definition of "severe" is apt for this task because a power outage usually goes from a minor inconvenience to a major problem once the power has been out for an entire day. Moreover, at this point, the community will likely hurl their complaints at power companies, and they will likely need to decide whether or not to send in repair crews. 
 
-Namely, we'll consider the features `NERC.REGION`, `CLIMATE.REGION` (used in baseline model), `CAUSE.CATEGORY`, `POPPCT_URBAN` (used in flagship model alongside the first two features). All features are known at the time of the outage (we assume `CAUSE.CATEGORY` is known when the outage starts, as causes like "public appeal" can be anticipated.) Because this is a classification task, we'll use the F1 score as our primary metric. We choose F1 over accuracy because false positives and false negatives carry a lot of weight here; when we falsely predict that an outage is severe, we need to spend extra money and time allocating resources to that region. On the contrary, when we falsely predict that an outage is not severe, we run the risk of worsening the outage by not responding to it. This is the kind of sensitivity that F1 captures.
-
-**#TODO:** The final model also uses `MONTH`. Add it to this feature list and to the "known at the time of the outage" justification.
+Namely, we'll consider the features `NERC.REGION`, `CLIMATE.REGION` (used in baseline model), `CAUSE.CATEGORY`, `POPPCT_URBAN`, `MONTH` (used in flagship model alongside the first two features). All features are known at the time of the outage (we assume `CAUSE.CATEGORY` is known when the outage starts, as causes like "public appeal" can be anticipated.) Because this is a classification task, we'll use the F1 score as our primary metric. We choose F1 over accuracy because false positives and false negatives carry a lot of weight here; when we falsely predict that an outage is severe, we need to spend extra money and time allocating resources to that region. On the contrary, when we falsely predict that an outage is not severe, we run the risk of worsening the outage by not responding to it. This is the kind of sensitivity that F1 captures.
 
 ## Baseline Model
 
-As for my baseline model, we will use a simple logistic regression model based on two features; `NERC.REGION` and `CLIMATE.REGION`, both of which we'll one-hot-encode accordingly. Both of these features are used due to our EDA showing how geographic information may be an indicator of longer outage durations. Again, we'll use F1 score to evaluate our model. Our response variable is whether or not the outage duration is longer than a day, or if it's longer than $24\times60$ minutes.
+As for my baseline model, we will use a simple logistic regression model based on two nominal features; `NERC.REGION` and `CLIMATE.REGION`, both of which we'll one-hot-encode accordingly. Both of these features are used due to our EDA showing how geographic information may be an indicator of longer outage durations. Again, we'll use F1 score to evaluate our model. Our response variable is whether or not the outage duration is longer than a day, or if it's longer than $24\times60$ minutes.
 
 Recall that we want a true/false for whether the outage duration is longer than a day, meaning whether it's longer than $24\times60$ minutes.
 
-An F1 score of ~0.25 is not very good, to say the least.
+An F1 score of ~0.25 is not very good, to say the least. This is somewhat to be expected; in our EDA, we saw that `CLIMATE.REGION` consisted of just three columns, and that across each column, the median outage duration.
 
-**#TODO:** The spec asks you to state how many features are quantitative, ordinal, and nominal (here: 2 nominal, 0 quantitative, 0 ordinal) and to explain *why* the model is not good.
 
 ## Final Model
 
 My final model will use all parameters from the baseline model, and will also include `CAUSE.CATEGORY`, `POPPCT_URBAN`, and `MONTH`. In our EDA, we stablished `CAUSE.CATEGORY` as being a possible indicator for longer durations. Moreover, we found that in this dataset, states with high urban populations (>~80% of the state population) have large numbers of outages. Finally, the `MONTH` can be a proxy for the season, which can represent the "storminess" or the suscpetibility to natural disasters. One-hot encoding will be done accordingly on on the first categorical feature. The second feature will be rescaled with a binarizer, with a threshold of 80% (which we consider to relatively urban). The third feature will be transformed with a custom function that encodes season, turning it from months to the four seasons. These seasons will then be one-hot encoded. Moreover, I will not use logistic regression, and will use random forest as the flagship model. A key hyperparameter of random forest is max depth `max_depth` and `min_samples_split`. Because this is a highly influential hyperparameter, I will use 5-fold `GridSearchCV` to tune the 42 combinations of hyperparameters. Finally, to obtain a fair comparison between the baseline and final model, I will use the same training and test set, with the test set being mutually exclusive from the training set to ensure no leakages. F1 for quantitative evaluation.
 
-A jump of F1 score from ~0.25 to ~0.74 is quite good!
-
-**#TODO:** Report the best hyperparameters from your notebook output (`max_depth` = 6, `min_samples_split` = 16).
-
+A jump of F1 score from ~0.25 to ~0.74 is quite good! Through `GridSearchCV`, we found our best hyperparameters, which were `max_depth` = 6, `min_samples_split` = 16.
 ## Fairness Analysis
 
 As we learned in COGS 9, in data visualization and collection literature, rural communities tend to be underrepresented [(Peck et al., 2019)](https://drive.google.com/file/d/1kO1D5ngAOMAWR99HjyKduOC0guU6TxSA/view). In the United States, rural communities are largely situated in the midwest. As such, if a bias were to exist in our model, it may be that the model consistently performs worse for midwest data points than the rest of the US. As such, we will perform a permutation test, permutated on the state and binarized based on if they are in the midwest or not. We will not use `NERC.REGION` as preliminary testing found that there were too few samples of the midwest region (`MRO`) for the permutation test. Instead, we'll select pre-defined postal codes thay lie in the midwest region. The null and alternative hypothesis are as follows. Formally, Group X will be "Midwest" states, which we define as states with a postal code of `'IL', 'IN', 'IA', 'KS', 'MI', 'MN', 'MO', 'NE', 'ND', 'OH', 'SD', 'WI'`. Group Y will be "non-Midwest" states, which will be states with a postal code not in the aforementioned list.
